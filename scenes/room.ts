@@ -39,6 +39,15 @@ export function createRoom({ renderer }: SceneCtx) {
     return t;
   };
   const bloomTex = mural('/stage/room-bloom-mural.webp');
+  // Forest: real four-wall show from our Nanhi immersive room, as one 4 x 1 wrap video
+  const forestVideo = document.createElement('video');
+  forestVideo.muted = true;
+  forestVideo.loop = true;
+  forestVideo.playsInline = true;
+  forestVideo.preload = 'none';
+  const forestTex = new THREE.VideoTexture(forestVideo);
+  forestTex.colorSpace = THREE.SRGBColorSpace;
+  forestTex.wrapS = THREE.RepeatWrapping;
   const oceanTex = mural('/stage/room-ocean-mural.webp');
 
   const W = 8;
@@ -55,6 +64,8 @@ export function createRoom({ renderer }: SceneCtx) {
     uBloom: { value: 1 },
     uBloomMap: { value: bloomTex },
     uOceanMap: { value: oceanTex },
+    uForestMap: { value: forestTex },
+    uForest: { value: 0 },
   };
 
   const wallMat = new THREE.ShaderMaterial({
@@ -70,7 +81,7 @@ export function createRoom({ renderer }: SceneCtx) {
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform vec4 uRipples[${MAX_RIPPLES}];
       uniform vec3 uCursor; uniform float uCursorOn; uniform vec4 uTheme; uniform float uBloom;
-      uniform sampler2D uBloomMap, uOceanMap;
+      uniform sampler2D uBloomMap, uOceanMap, uForestMap; uniform float uForest;
       varying vec3 vW; varying vec3 vN;
       ${snoise}
       ${helpers}
@@ -141,7 +152,13 @@ export function createRoom({ renderer }: SceneCtx) {
         vec3 gcol = pal(uTime * 0.04 + p.x * 0.05);
         vec3 trn = vec3(0.01, 0.02, 0.04) + gcol * gl * (0.4 + sweep * 1.2) + pal(uTime * 0.04 + 0.5) * sweep * 0.3;
 
-        vec3 col = blm * uBloom + aur * uTheme.x + oce * uTheme.y + gal * uTheme.z + trn * uTheme.w;
+        // theme: forest (the real show wraps all four walls of a 30 m perimeter; we see three of them)
+        float sw = wallS(p, vN);
+        vec2 fuv = vec2(sw / ${(2 * (D + W)).toFixed(1)} + 0.125, clamp(p.y / ${H.toFixed(1)}, 0.0, 1.0));
+        if (isFloor > 0.5) fuv = vec2((${D.toFixed(1)} + p.x + ${(W / 2).toFixed(1)}) / ${(2 * (D + W)).toFixed(1)} + 0.125, 0.04 + (p.z + ${(D / 2).toFixed(1)}) * 0.004);
+        vec3 fst = texture2D(uForestMap, fuv).rgb * mix(1.1, 0.45, isFloor);
+
+        vec3 col = blm * uBloom + aur * uTheme.x + oce * uTheme.y + gal * uTheme.z + trn * uTheme.w + fst * uForest;
         col *= mix(1.0, 0.6, isFloor);
 
         // floor grid
@@ -380,9 +397,9 @@ export function createRoom({ renderer }: SceneCtx) {
   let wallT = 0;
 
   // [aurora, ocean, galaxy, grid, bloom]
-  type ThemeName = 'bloom' | 'aurora' | 'ocean' | 'galaxy' | 'grid';
-  const THEMES: Record<ThemeName, number[]> = { bloom: [0, 0, 0, 0, 1], aurora: [1, 0, 0, 0, 0], ocean: [0, 1, 0, 0, 0], galaxy: [0, 0, 1, 0, 0], grid: [0, 0, 0, 1, 0] };
-  const BEAM_TINT: Record<ThemeName, number[]> = { bloom: [1, 0.92, 0.95], aurora: [0.8, 1, 0.9], ocean: [0.6, 0.85, 1], galaxy: [0.8, 0.7, 1], grid: [0.6, 0.95, 1] };
+  type ThemeName = 'bloom' | 'aurora' | 'ocean' | 'galaxy' | 'grid' | 'forest';
+  const THEMES: Record<ThemeName, number[]> = { forest: [0, 0, 0, 0, 0, 1], bloom: [0, 0, 0, 0, 1], aurora: [1, 0, 0, 0, 0], ocean: [0, 1, 0, 0, 0], galaxy: [0, 0, 1, 0, 0], grid: [0, 0, 0, 1, 0] };
+  const BEAM_TINT: Record<ThemeName, number[]> = { forest: [0.85, 1, 0.8], bloom: [1, 0.92, 0.95], aurora: [0.8, 1, 0.9], ocean: [0.6, 0.85, 1], galaxy: [0.8, 0.7, 1], grid: [0.6, 0.95, 1] };
   let target = THEMES.bloom;
   let tint = BEAM_TINT.bloom;
   const tc = new THREE.Color();
@@ -400,6 +417,9 @@ export function createRoom({ renderer }: SceneCtx) {
     dispose() {
       disposed = true;
       glowTex.dispose();
+      forestVideo.pause();
+      forestVideo.removeAttribute('src');
+      forestVideo.load();
     },
     setMode(m: string) {
       target = THEMES[m as ThemeName] || THEMES.bloom;
@@ -416,6 +436,12 @@ export function createRoom({ renderer }: SceneCtx) {
       th.z += (target[2] - th.z) * 0.05;
       th.w += (target[3] - th.w) * 0.05;
       uniforms.uBloom.value += (target[4] - uniforms.uBloom.value) * 0.05;
+      uniforms.uForest.value += ((target[5] ?? 0) - uniforms.uForest.value) * 0.05;
+      // the forest show only downloads and plays while it is on the walls
+      if ((target[5] ?? 0) > 0 || uniforms.uForest.value > 0.01) {
+        if (!forestVideo.src) forestVideo.src = '/stage/room-forest-wrap.mp4';
+        if (forestVideo.paused) forestVideo.play().catch(() => {});
+      } else if (!forestVideo.paused) forestVideo.pause();
       beamU.uTime.value = t;
       beamU.uTint.value.lerp(tc.setRGB(tint[0], tint[1], tint[2]), 0.05);
       moteU.uTime.value = t;

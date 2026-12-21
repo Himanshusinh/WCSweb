@@ -727,3 +727,8 @@ body.is-quick .loader__mark, body.is-quick .loader__bar { display: none; }
 }
 .ue-gallery__live i { width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 10px #ff3b3b; animation: blink 1.2s infinite; }
 @media (max-width: 700px) { .ue-gallery__bar { bottom: 120px; } .ue-gallery__cap { max-width: 100%; } }
+
+/* stages with many modes: keep the bar inside the stage and let it scroll sideways */
+.modes { max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.modes::-webkit-scrollbar { display: none; }
+.modes button { flex: none; white-space: nowrap; }

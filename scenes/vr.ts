@@ -298,6 +298,41 @@ export function createVr({ envMap, renderer }: SceneCtx) {
   pano.renderOrder = -1;
   world.add(pano);
 
+  // Ramayan world: our own 360° VR film (Ramayan VR), played on a sphere round the viewer.
+  // The video only downloads once this world is shown.
+  const ramVideo = document.createElement('video');
+  ramVideo.muted = true;
+  ramVideo.loop = true;
+  ramVideo.playsInline = true;
+  ramVideo.preload = 'none';
+  ramVideo.crossOrigin = 'anonymous';
+  const ramTex = new THREE.VideoTexture(ramVideo);
+  ramTex.colorSpace = THREE.SRGBColorSpace;
+  const ramU = { uMap: { value: ramTex }, uOn: { value: 0 } };
+  const ramSphere = new THREE.Mesh(
+    new THREE.SphereGeometry(30, 64, 32),
+    new THREE.ShaderMaterial({
+      uniforms: ramU,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap; uniform float uOn; varying vec2 vUv;
+        void main(){
+          vec3 c = texture2D(uMap, vec2(1.0 - vUv.x, vUv.y)).rgb;
+          gl_FragColor = vec4(c * 1.05, uOn);
+        }
+      `,
+    })
+  );
+  ramSphere.position.y = 0.2;
+  ramSphere.rotation.y = Math.PI / 2; // face the film's front
+  ramSphere.renderOrder = -1;
+  world.add(ramSphere);
+
   const gridU = { uTime: { value: 0 }, uA: { value: new THREE.Color(0.23, 0.91, 1.0) }, uB: { value: new THREE.Color(0.85, 0.2, 0.75) }, uStars: { value: 0 }, uFade: { value: 1 } };
   const grid = new THREE.Mesh(
     new THREE.PlaneGeometry(80, 80),
@@ -571,10 +606,11 @@ export function createVr({ envMap, renderer }: SceneCtx) {
 
   // a: grid near / sky curtain 1, b: grid far / curtain 2, p1/p2: portals, sa/sb: sun, h: horizon glow
   const THEMES = {
-    coral: { a: [0.2, 0.95, 1.0], b: [1.0, 0.3, 0.75], p1: [1.0, 0.45, 0.8], p2: [0.25, 0.95, 1.0], sa: [0.5, 0.9, 1.0], sb: [0.9, 0.3, 0.9], h: [0.15, 0.55, 1.0], bg: [0.002, 0.005, 0.012], stars: 0, pano: 1 },
-    synthwave: { a: [0.23, 0.91, 1.0], b: [0.95, 0.2, 0.8], p1: [1.0, 0.4, 0.12], p2: [0.23, 0.91, 1.0], sa: [1.0, 0.75, 0.2], sb: [0.95, 0.2, 0.75], h: [1.0, 0.3, 0.5], bg: [0.003, 0.002, 0.01], stars: 0.2, pano: 0 },
-    galaxy: { a: [0.55, 0.45, 1.0], b: [0.15, 0.85, 0.9], p1: [0.75, 0.4, 1.0], p2: [0.4, 0.95, 1.0], sa: [0.85, 0.85, 1.0], sb: [0.4, 0.2, 0.95], h: [0.35, 0.3, 1.0], bg: [0.001, 0.001, 0.005], stars: 1, pano: 0 },
-    museum: { a: [1.0, 0.8, 0.45], b: [1.0, 0.45, 0.2], p1: [1.0, 0.82, 0.5], p2: [1.0, 0.55, 0.3], sa: [1.0, 0.92, 0.7], sb: [0.95, 0.45, 0.2], h: [1.0, 0.6, 0.3], bg: [0.008, 0.005, 0.002], stars: 0, pano: 0 },
+    coral: { a: [0.2, 0.95, 1.0], b: [1.0, 0.3, 0.75], p1: [1.0, 0.45, 0.8], p2: [0.25, 0.95, 1.0], sa: [0.5, 0.9, 1.0], sb: [0.9, 0.3, 0.9], h: [0.15, 0.55, 1.0], bg: [0.002, 0.005, 0.012], stars: 0, pano: 1, ram: 0 },
+    ramayan: { a: [1.0, 0.75, 0.35], b: [1.0, 0.45, 0.15], p1: [1.0, 0.7, 0.3], p2: [1.0, 0.9, 0.6], sa: [1.0, 0.85, 0.5], sb: [1.0, 0.5, 0.2], h: [1.0, 0.65, 0.3], bg: [0.01, 0.008, 0.004], stars: 0, pano: 0, ram: 1 },
+    synthwave: { a: [0.23, 0.91, 1.0], b: [0.95, 0.2, 0.8], p1: [1.0, 0.4, 0.12], p2: [0.23, 0.91, 1.0], sa: [1.0, 0.75, 0.2], sb: [0.95, 0.2, 0.75], h: [1.0, 0.3, 0.5], bg: [0.003, 0.002, 0.01], stars: 0.2, pano: 0, ram: 0 },
+    galaxy: { a: [0.55, 0.45, 1.0], b: [0.15, 0.85, 0.9], p1: [0.75, 0.4, 1.0], p2: [0.4, 0.95, 1.0], sa: [0.85, 0.85, 1.0], sb: [0.4, 0.2, 0.95], h: [0.35, 0.3, 1.0], bg: [0.001, 0.001, 0.005], stars: 1, pano: 0, ram: 0 },
+    museum: { a: [1.0, 0.8, 0.45], b: [1.0, 0.45, 0.2], p1: [1.0, 0.82, 0.5], p2: [1.0, 0.55, 0.3], sa: [1.0, 0.92, 0.7], sb: [0.95, 0.45, 0.2], h: [1.0, 0.6, 0.3], bg: [0.008, 0.005, 0.002], stars: 0, pano: 0, ram: 0 },
   };
   let theme: (typeof THEMES)[keyof typeof THEMES] = THEMES.coral;
   const tc = new THREE.Color();
@@ -599,10 +635,12 @@ export function createVr({ envMap, renderer }: SceneCtx) {
     skyU.uStars.value += (theme.stars - skyU.uStars.value) * k;
     gridU.uStars.value += (theme.stars * 0.6 - gridU.uStars.value) * k;
     panoU.uOn.value += (theme.pano - panoU.uOn.value) * k;
-    gridU.uFade.value = 1 - panoU.uOn.value * 0.8;
-    sunU.uFade.value = 1 - panoU.uOn.value;
-    sunHalo.material.opacity = 0.55 * (1 - panoU.uOn.value);
-    ribbons.forEach((rb) => { rb.uniforms.uGain.value = 1 - panoU.uOn.value * 0.75; });
+    ramU.uOn.value += (theme.ram - ramU.uOn.value) * k;
+    const imm = Math.max(panoU.uOn.value, ramU.uOn.value); // an image world is showing
+    gridU.uFade.value = 1 - imm * 0.8 - ramU.uOn.value * 0.2;
+    sunU.uFade.value = 1 - imm;
+    sunHalo.material.opacity = 0.55 * (1 - imm);
+    ribbons.forEach((rb) => { rb.uniforms.uGain.value = 1 - panoU.uOn.value * 0.75 - ramU.uOn.value * 0.85; });
     ribbons.forEach((r, i) => {
       lc(r.uniforms.uA.value, i === 1 ? theme.b : theme.a, k);
       lc(r.uniforms.uB.value, i === 2 ? theme.p2 : theme.p1, k);
@@ -635,10 +673,15 @@ export function createVr({ envMap, renderer }: SceneCtx) {
         mats.forEach((mat) => mat.dispose());
       });
       panoTex.dispose();
+      ramVideo.pause();
+      ramVideo.removeAttribute('src');
+      ramVideo.load();
+      ramTex.dispose();
       glowTex.dispose();
     },
     setMode(m: string) {
       theme = THEMES[m as keyof typeof THEMES] || THEMES.coral;
+      if (theme.ram && !ramVideo.src) ramVideo.src = '/stage/vr-ramayan-360.mp4';
     },
     resize(w: number, h: number) {
       narrow = w / h < 1.1;
@@ -688,6 +731,11 @@ export function createVr({ envMap, renderer }: SceneCtx) {
       skyU.uTime.value = t;
       sunU.uTime.value = t;
       panoU.uTime.value = t;
+      // only decode the 360° film while its world is (about to be) visible
+      if (theme.ram || ramU.uOn.value > 0.01) {
+        if (ramVideo.src && ramVideo.paused) ramVideo.play().catch(() => {});
+      } else if (!ramVideo.paused) ramVideo.pause();
+      shapes.visible = ramU.uOn.value < 0.95;
       portal.rotation.z = t * 0.2;
       portal2.rotation.z = -t * 0.15;
       const beat = Math.pow(Math.sin(t * 2.2) * 0.5 + 0.5, 3.0);

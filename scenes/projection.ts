@@ -30,24 +30,36 @@ export function createProjection() {
     uF: { value: 0 },
     uIvy: { value: 0 },
     uGrow: { value: 0 },
+    uIll: { value: 0 },
     uVideo: { value: videoTex },
   };
 
   const mat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: /* glsl */ `
-      varying vec3 vW; varying vec3 vN;
+      uniform float uTime, uIll;
+      varying vec3 vW; varying vec3 vN; varying float vPush; varying vec3 vRest;
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
-        vec4 w = modelMatrix * vec4(position, 1.0);
+        vec4 w0 = modelMatrix * vec4(position, 1.0);
+        vec3 n = normalize(mat3(modelMatrix) * normal);
+        // illusion show: the front breaks into blocks that push out of the wall in waves
+        vec2 cell = floor(w0.xy * vec2(2.2, 2.6));
+        float hc = h21(cell);
+        float wave = sin(uTime * 1.6 - w0.y * 0.9 - abs(w0.x) * 0.6 + hc * 2.5);
+        float push = pow(max(0.0, wave), 3.0) * (0.15 + hc * 0.3) * uIll * step(0.5, n.z) * step(0.3, w0.y);
+        vec4 w = w0 + vec4(0.0, 0.0, push, 0.0);
         vW = w.xyz;
-        vN = normalize(mat3(modelMatrix) * normal);
+        vRest = w0.xyz;
+        vN = n;
+        vPush = push;
         gl_Position = projectionMatrix * viewMatrix * w;
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform vec2 uSpot; uniform float uSpotOn; uniform vec4 uW;
-      uniform float uF; uniform sampler2D uVideo; uniform float uIvy, uGrow;
-      varying vec3 vW; varying vec3 vN;
+      uniform float uF; uniform sampler2D uVideo; uniform float uIvy, uGrow, uIll;
+      varying vec3 vW; varying vec3 vN; varying float vPush; varying vec3 vRest;
       ${snoise}
       ${helpers}
       float lineF(float x, float w){ return 1.0 - smoothstep(0.0, w, abs(fract(x) - 0.5)); }
@@ -104,7 +116,15 @@ export function createProjection() {
                 + vec3(0.35, 1.0, 0.45) * (stem1 + stem2 * 0.6) * grown
                 + vec3(0.8, 1.0, 0.5) * exp(-abs(reach - uGrow) * 40.0) * 0.6;      // bright growth front
 
-        vec3 proj = c0 * uW.x + c1 * uW.y + c2 * uW.z + c3 * uW.w + c4 * uF + c5 * uIvy;
+        // 6: illusion: lit block faces, glowing cell edges, deep shadow in the gaps
+        vec2 cq = fract(vRest.xy * vec2(2.2, 2.6));
+        float cellEdge = 1.0 - smoothstep(0.0, 0.04, min(min(cq.x, 1.0 - cq.x), min(cq.y, 1.0 - cq.y)));
+        float lift = smoothstep(0.0, 0.35, vPush);
+        vec3 c6 = mix(vec3(0.03, 0.03, 0.05), vec3(0.95, 0.85, 0.65), lift) * (0.35 + 0.65 * clamp(dot(N, normalize(vec3(-0.4, 0.6, 0.7))), 0.0, 1.0))
+                + vec3(1.0, 0.75, 0.35) * cellEdge * (0.25 + lift * 1.5)
+                + vec3(0.3, 0.8, 1.0) * cellEdge * (1.0 - lift) * 0.3;
+
+        vec3 proj = c0 * uW.x + c1 * uW.y + c2 * uW.z + c3 * uW.w + c4 * uF + c5 * uIvy + c6 * uIll;
 
         // handheld spotlight from the cursor
         float d = length(p.xy - uSpot);
@@ -298,9 +318,10 @@ export function createProjection() {
   const look = new THREE.Vector3(0, 1.9, 0);
   let spotOn = 0;
   let forced = -1; // -1 = auto-cycle through the five shows
-  const SHOWS = { auto: -1, grid: 0, ripple: 1, fire: 2, mosaic: 3, film: 4, greenery: 5 };
-  const N_SHOWS = 6;
+  const SHOWS = { auto: -1, grid: 0, ripple: 1, fire: 2, mosaic: 3, film: 4, greenery: 5, illusion: 6 };
+  const N_SHOWS = 7;
   let ivyTarget = 0;
+  let illTarget = 0;
   const target = new THREE.Vector4();
   let filmTarget = 0;
   const phaseW = (cyc: number, k: number) => {
@@ -331,14 +352,17 @@ export function createProjection() {
         target.set(phaseW(cyc, 0), phaseW(cyc, 1), phaseW(cyc, 2), phaseW(cyc, 3));
         filmTarget = phaseW(cyc, 4);
         ivyTarget = phaseW(cyc, 5);
+        illTarget = phaseW(cyc, 6);
       } else {
         target.set(forced === 0 ? 1 : 0, forced === 1 ? 1 : 0, forced === 2 ? 1 : 0, forced === 3 ? 1 : 0);
         filmTarget = forced === 4 ? 1 : 0;
         ivyTarget = forced === 5 ? 1 : 0;
+        illTarget = forced === 6 ? 1 : 0;
       }
       uniforms.uW.value.lerp(target, 0.06);
       uniforms.uF.value += (filmTarget - uniforms.uF.value) * 0.06;
       uniforms.uIvy.value += (ivyTarget - uniforms.uIvy.value) * 0.06;
+      uniforms.uIll.value += (illTarget - uniforms.uIll.value) * 0.06;
       // greenery grows up the building while its show is on, then recedes
       const g = uniforms.uGrow.value + (ivyTarget > 0.5 ? dt * 0.16 : -dt * 0.6);
       uniforms.uGrow.value = Math.min(1.35, Math.max(0, g));
