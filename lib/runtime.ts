@@ -456,6 +456,30 @@ export function initPage({ navigate }: PageOptions): () => void {
       }));
     });
 
+    /* ---------------- stages with data-cycle: step through modes until the visitor picks one ---------------- */
+    $$('.modes[data-cycle]').forEach((modes) => {
+      const stage = modes.closest<HTMLElement>('.stage');
+      if (!stage) return;
+      const view = views.find((v) => v.stage === stage);
+      const buttons = $$('[data-mode]', modes);
+      const every = (parseFloat(modes.dataset.cycle || '') || 7) * 1000;
+      let visible = false;
+      const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.3 });
+      io.observe(stage);
+      ac.signal.addEventListener('abort', () => io.disconnect());
+      const step = () => {
+        if (!alive) return;
+        if (visible && !stage.classList.contains('is-used') && !document.hidden) {
+          const i = buttons.findIndex((b) => b.classList.contains('is-active'));
+          const next = buttons[(i + 1) % buttons.length];
+          buttons.forEach((x) => x.classList.toggle('is-active', x === next));
+          view?.setMode?.(next.dataset.mode as string);
+        }
+        later(step, every);
+      };
+      later(step, every);
+    });
+
     /* ---------------- detail tabs ---------------- */
     $$('[data-tabs]').forEach((tabs) => {
       const btns = $$('[role="tab"]', tabs);

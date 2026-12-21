@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#07070a',
+  themeColor: '#08080a',
   colorScheme: 'dark',
 };
 
@@ -45,7 +45,7 @@ const organization = {
   '@type': 'Organization',
   name: SITE.name,
   url: SITE.url,
-  logo: `${SITE.url}/icon.svg`,
+  logo: `${SITE.url}/icon.png`,
   email: SITE.email,
   telephone: SITE.phone,
   slogan: SITE.tagline,
@@ -65,7 +65,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 
         <div className="loader" id="loader">
           <div className="loader__mark">
-            <span className="loader__word">WILDCHILD</span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- shown before hydration, needs no optimisation */}
+            <img className="loader__logo" src="/brand/wcs-logo-horizontal.webp" width={420} height={90} alt="WildChild Studios" />
             <span className="loader__count" id="loaderCount">000</span>
           </div>
           <div className="loader__bar"><span id="loaderBar"></span></div>

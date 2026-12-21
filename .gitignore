@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Blender model scripts: local previews and caches
+blender/__pycache__/
+blender/previews/

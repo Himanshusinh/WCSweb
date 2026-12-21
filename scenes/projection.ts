@@ -1,10 +1,22 @@
 import * as THREE from 'three';
 import type { Frame } from './types';
 import { snoise, helpers } from '@/lib/glsl';
+import { loadGeometries } from '@/lib/models';
 
-// Projection mapping: a classical facade with four looping "shows" projected onto it.
-// The cursor acts as a handheld light that paints onto the building.
+// Projection mapping: a classical facade with five looping "shows" projected onto it,
+// one of them a real film clip mapped to the building's front. The cursor acts as a
+// handheld light that paints onto the building.
 export function createProjection() {
+  // the film show: a looping clip, played only while it is on the facade
+  const video = document.createElement('video');
+  video.src = '/stage/projection-film.mp4';
+  video.muted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  const videoTex = new THREE.VideoTexture(video);
+  videoTex.colorSpace = THREE.SRGBColorSpace;
+
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0a0a0f, 16, 32);
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
@@ -14,6 +26,8 @@ export function createProjection() {
     uSpot: { value: new THREE.Vector2(0, 2) },
     uSpotOn: { value: 0 },
     uW: { value: new THREE.Vector4(1, 0, 0, 0) },
+    uF: { value: 0 },
+    uVideo: { value: videoTex },
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -29,6 +43,7 @@ export function createProjection() {
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform vec2 uSpot; uniform float uSpotOn; uniform vec4 uW;
+      uniform float uF; uniform sampler2D uVideo;
       varying vec3 vW; varying vec3 vN;
       ${snoise}
       ${helpers}
@@ -68,7 +83,12 @@ export function createProjection() {
         float edge = step(0.06, cf.x) * step(0.06, cf.y);
         vec3 c3 = brand(rnd * 0.35 + 0.6 + t * 0.02) * on * edge * 1.2;
 
-        vec3 proj = c0 * uW.x + c1 * uW.y + c2 * uW.z + c3 * uW.w;
+        // 4: the film, projected straight onto the front (x, y) of the building
+        vec2 fuv = vec2((p.x + 3.6) / 7.2, clamp(p.y / 4.7, 0.0, 1.0));
+        vec3 vid = texture2D(uVideo, fuv).rgb;
+        vec3 c4 = vid * 1.45;
+
+        vec3 proj = c0 * uW.x + c1 * uW.y + c2 * uW.z + c3 * uW.w + c4 * uF;
 
         // handheld spotlight from the cursor
         float d = length(p.xy - uSpot);
@@ -86,10 +106,13 @@ export function createProjection() {
   });
 
   const facade = new THREE.Group();
+  // simple stand-in temple, swapped for the detailed Blender model (blender/facade.py) once it loads
+  const blocks: THREE.Mesh[] = [];
   const add = (geo: THREE.BufferGeometry, x: number, y: number, z: number) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     facade.add(m);
+    blocks.push(m);
     return m;
   };
 
@@ -127,6 +150,20 @@ export function createProjection() {
   facade.add(ground);
   scene.add(facade);
 
+  let disposed = false;
+  loadGeometries('/models/facade.glb').then((geos) => {
+    const geo = geos.get('facade');
+    if (disposed || !geo) {
+      geos.forEach((g) => g.dispose());
+      return;
+    }
+    blocks.forEach((b) => {
+      facade.remove(b);
+      b.geometry.dispose();
+    });
+    facade.add(new THREE.Mesh(geo, mat));
+  }).catch(() => { /* keep the stand-in temple */ });
+
   // projector beams: a faint cone from behind the camera
   const beam = new THREE.Mesh(
     new THREE.ConeGeometry(4.2, 9, 48, 1, true),
@@ -140,17 +177,26 @@ export function createProjection() {
   const hit = new THREE.Vector3();
   const look = new THREE.Vector3(0, 1.9, 0);
   let spotOn = 0;
-  let forced = -1; // -1 = auto-cycle through the four shows
-  const SHOWS = { auto: -1, grid: 0, ripple: 1, fire: 2, mosaic: 3 };
+  let forced = -1; // -1 = auto-cycle through the five shows
+  const SHOWS = { auto: -1, grid: 0, ripple: 1, fire: 2, mosaic: 3, film: 4 };
+  const N_SHOWS = 5;
   const target = new THREE.Vector4();
+  let filmTarget = 0;
   const phaseW = (cyc: number, k: number) => {
-    const d = Math.abs((((cyc - k - 0.5 + 2) % 4) + 4) % 4 - 2);
+    const d = Math.abs((((cyc - k - 0.5 + N_SHOWS / 2) % N_SHOWS) + N_SHOWS) % N_SHOWS - N_SHOWS / 2);
     return 1 - THREE.MathUtils.smoothstep(d, 0.32, 0.55);
   };
 
   return {
     scene,
     camera,
+    dispose() {
+      disposed = true;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      videoTex.dispose();
+    },
     setMode(m: string) {
       forced = SHOWS[m as keyof typeof SHOWS] ?? -1;
     },
@@ -160,12 +206,21 @@ export function createProjection() {
     update({ t, pointer, raw, hover }: Frame) {
       uniforms.uTime.value = t;
       if (forced < 0) {
-        const cyc = (t * 0.11) % 4;
+        const cyc = (t * 0.11) % N_SHOWS;
         target.set(phaseW(cyc, 0), phaseW(cyc, 1), phaseW(cyc, 2), phaseW(cyc, 3));
+        filmTarget = phaseW(cyc, 4);
       } else {
         target.set(forced === 0 ? 1 : 0, forced === 1 ? 1 : 0, forced === 2 ? 1 : 0, forced === 3 ? 1 : 0);
+        filmTarget = forced === 4 ? 1 : 0;
       }
       uniforms.uW.value.lerp(target, 0.06);
+      uniforms.uF.value += (filmTarget - uniforms.uF.value) * 0.06;
+      // only decode the clip while it is (about to be) on the building
+      if (uniforms.uF.value > 0.01 || filmTarget > 0) {
+        if (video.paused) video.play().catch(() => {});
+      } else if (!video.paused) {
+        video.pause();
+      }
       const dist = camera.userData.dist || 10.5;
       const a = Math.sin(t * 0.12) * 0.28 + pointer.x * 0.12;
       camera.position.set(Math.sin(a) * dist, 2.4 + pointer.y * 0.4, Math.cos(a) * dist);

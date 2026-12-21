@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Frame, SceneCtx } from './types';
+import { loadGeometries } from '@/lib/models';
 
 // Interactive architecture: a twisting tower you can drag to orbit and switch
 // between Render / Blueprint / Explode / Night modes.
@@ -15,9 +16,9 @@ export function createArch({ envMap }: SceneCtx, el: HTMLElement) {
   const FLOORS = 16;
   const FLOOR_H = 0.38;
   const slabMat = new THREE.MeshStandardMaterial({ color: 0xe8e6e1, roughness: 0.6, transparent: true });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x7fb6d9, metalness: 0.9, roughness: 0.06, transparent: true, opacity: 0.45, envMapIntensity: 1.4 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x7fb6d9, metalness: 0.9, roughness: 0.06, transparent: true, opacity: 0.6, envMapIntensity: 1.1 });
   const edgeMat = new THREE.LineBasicMaterial({ color: 0x3be8ff, transparent: true, opacity: 0.15 });
-  const finMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.4, metalness: 0.3, transparent: true });
+  const finMat = new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.3, metalness: 0.8, transparent: true });
 
   const slabGeo = new THREE.BoxGeometry(2.4, 0.06, 1.7);
   const glassGeo = new THREE.BoxGeometry(2.28, FLOOR_H - 0.06, 1.58);
@@ -47,7 +48,7 @@ export function createArch({ envMap }: SceneCtx, el: HTMLElement) {
       f.position.set(x, FLOOR_H / 2, z);
       g.add(f);
     });
-    g.userData = { i, lightMat };
+    g.userData = { i, lightMat, slab, glass };
     tower.add(g);
     floors.push(g);
   }
@@ -78,9 +79,35 @@ export function createArch({ envMap }: SceneCtx, el: HTMLElement) {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  const podium = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, 3.2), slabMat);
+  const podium = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(new THREE.BoxGeometry(4.2, 0.3, 3.2), slabMat);
   podium.position.y = -0.15;
   scene.add(podium);
+
+  // detailed floor module, podium and crown from Blender (blender/tower.py) replace the boxes once loaded
+  const crown = new THREE.Mesh(new THREE.BufferGeometry(), slabMat);
+  tower.add(crown);
+  let disposed = false;
+  loadGeometries('/models/tower.glb').then((geos) => {
+    const frame = geos.get('floor_frame');
+    const glass = geos.get('floor_glass');
+    const pod = geos.get('podium');
+    const cr = geos.get('crown');
+    if (disposed || !frame || !glass || !pod || !cr) {
+      geos.forEach((g) => g.dispose());
+      return;
+    }
+    floors.forEach((g) => {
+      (g.userData.slab as THREE.Mesh).geometry = frame;
+      (g.userData.glass as THREE.Mesh).geometry = glass;
+    });
+    slabGeo.dispose();
+    glassGeo.dispose();
+    podium.geometry.dispose();
+    podium.geometry = pod;
+    podium.position.y = 0;
+    crown.geometry.dispose();
+    crown.geometry = cr;
+  }).catch(() => { /* keep the boxes */ });
 
   const blockMat = new THREE.MeshStandardMaterial({ color: 0x2a2a33, roughness: 0.8, transparent: true });
   const blockEdges = new THREE.LineBasicMaterial({ color: 0x8a8a99, transparent: true, opacity: 0.25 });
@@ -146,6 +173,9 @@ export function createArch({ envMap }: SceneCtx, el: HTMLElement) {
     scene,
     camera,
     setMode,
+    dispose() {
+      disposed = true;
+    },
     resize(w: number, h: number) {
       narrow = w / h < 1;
     },
@@ -167,14 +197,16 @@ export function createArch({ envMap }: SceneCtx, el: HTMLElement) {
       const topY = FLOORS * (FLOOR_H + gap);
       roof.position.y = topY + 0.06;
       roof.rotation.y = FLOORS * 0.045;
+      crown.position.y = topY + 0.12;
+      crown.rotation.y = roof.rotation.y;
 
       const bp = state.bp;
       slabMat.opacity = 1 - bp * 0.92;
-      glassMat.opacity = (0.45 - bp * 0.42) * (1 - state.night * 0.4);
-      glassMat.envMapIntensity = 1.4 * (1 - state.night * 0.85);
+      glassMat.opacity = (0.6 - bp * 0.56) * (1 - state.night * 0.4);
+      glassMat.envMapIntensity = 1.1 * (1 - state.night * 0.85);
       glassMat.emissive.setRGB(0.55 * state.night, 0.3 * state.night, 0.12 * state.night).multiplyScalar(1 - bp);
-      glassMat.color.setRGB(0.5 - state.night * 0.4, 0.71 - state.night * 0.6, 0.85 - state.night * 0.7);
-      slabMat.color.setScalar(0.91 - state.night * 0.75);
+      glassMat.color.setRGB(0.22 - state.night * 0.14, 0.42 - state.night * 0.32, 0.6 - state.night * 0.48);
+      slabMat.color.setRGB(0.8 - state.night * 0.66, 0.78 - state.night * 0.64, 0.74 - state.night * 0.6);
       edgeMat.opacity = 0.12 + bp * 0.88 + state.night * 0.1;
       finMat.opacity = 1 - bp * 0.8;
       blockMat.opacity = 1 - bp * 0.85;

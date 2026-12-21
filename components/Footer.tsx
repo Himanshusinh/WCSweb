@@ -1,10 +1,11 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { SERVICES, SITE } from '@/lib/site';
 
 export default function Footer() {
   return (
     <footer className="footer">
-      <div className="footer__big" aria-hidden="true">WILDCHILD</div>
+      <div className="footer__big" aria-hidden="true"><Image src="/brand/wcs-logo-horizontal.webp" width={2000} height={430} alt="" sizes="100vw" /></div>
       <div className="footer__cols">
         <div>
           <p className="footer__label">Pages</p>

@@ -38,9 +38,9 @@ export default function ServiceBlocks() {
               <span className="hud__tl">01 / PROJECTION_MAP.live</span>
               <span className="hud__tr"><i className="rec"></i> REALTIME</span>
               <span className="hud__bl hint"><span className="hint-icon"></span>Hover: paint the facade with light</span>
-              <span className="hud__br">4 shows · looping</span>
+              <span className="hud__br">5 shows · looping</span>
             </div>
-            <div className="modes" role="group" aria-label="Show"><span className="modes__label">Show</span><button className="is-active" data-mode="auto">Auto</button><button data-mode="grid">Grid</button><button data-mode="ripple">Ripple</button><button data-mode="fire">Fire</button><button data-mode="mosaic">Mosaic</button></div>
+            <div className="modes" role="group" aria-label="Show"><span className="modes__label">Show</span><button className="is-active" data-mode="auto">Auto</button><button data-mode="film">Film</button><button data-mode="grid">Grid</button><button data-mode="ripple">Ripple</button><button data-mode="fire">Fire</button><button data-mode="mosaic">Mosaic</button></div>
           </div>
         </article>
 
@@ -116,7 +116,7 @@ export default function ServiceBlocks() {
               <span className="hud__bl hint"><span className="hint-icon"></span>Move: turn their head and see what they see</span>
               <span className="hud__br">Portal open</span>
             </div>
-            <div className="modes" role="group" aria-label="World"><span className="modes__label">World</span><button className="is-active" data-mode="synthwave">Synthwave</button><button data-mode="galaxy">Galaxy</button><button data-mode="museum">Museum</button></div>
+            <div className="modes" role="group" aria-label="World" data-cycle="7"><span className="modes__label">World</span><button className="is-active" data-mode="coral">Coral</button><button data-mode="synthwave">Synthwave</button><button data-mode="galaxy">Galaxy</button><button data-mode="museum">Museum</button></div>
           </div>
         </article>
 
@@ -272,7 +272,7 @@ export default function ServiceBlocks() {
               <span className="hud__bl hint"><span className="hint-icon"></span>Hover the walls: they ripple</span>
               <span className="hud__br">3 projectors · 4 surfaces</span>
             </div>
-            <div className="modes" role="group" aria-label="Theme"><span className="modes__label">Theme</span><button className="is-active" data-mode="aurora">Aurora</button><button data-mode="ocean">Ocean</button><button data-mode="galaxy">Galaxy</button><button data-mode="grid">Grid</button></div>
+            <div className="modes" role="group" aria-label="Theme" data-cycle="7"><span className="modes__label">Theme</span><button className="is-active" data-mode="bloom">Bloom</button><button data-mode="aurora">Aurora</button><button data-mode="ocean">Ocean</button><button data-mode="galaxy">Galaxy</button><button data-mode="grid">Grid</button></div>
           </div>
         </article>
 

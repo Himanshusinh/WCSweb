@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Frame, SceneCtx } from './types';
 import { buildHumanMerged } from '@/lib/human';
+import { loadHuman } from '@/lib/models';
 
 // 3D animation & modelling: a character in A-pose on a turntable. A scanning
 // plane sweeps across it, turning wireframe topology into a finished render.
@@ -40,6 +41,19 @@ export function createModel3d({ envMap }: SceneCtx) {
     new THREE.PointsMaterial({ color: 0xffffff, size: 0.028, transparent: true, opacity: 0.8, clippingPlanes: [clipWire] })
   );
   group.add(verts);
+
+  // the sculpted Blender mannequin (blender/human.py) replaces the stand-in when it loads
+  let disposed = false;
+  loadHuman().then((h) => {
+    if (disposed) return;
+    solid.geometry.dispose();
+    lowGeo.dispose();
+    solid.geometry = h.a;
+    wire.geometry = h.aLow;
+    verts.geometry = h.aLow;
+    h.bodyVr.dispose();
+    h.headVr.dispose();
+  }).catch(() => { /* keep the stand-in */ });
 
   // scanner
   const scanner = new THREE.Group();
@@ -84,6 +98,9 @@ export function createModel3d({ envMap }: SceneCtx) {
   return {
     scene,
     camera,
+    dispose() {
+      disposed = true;
+    },
     setMode(m: string) {
       mode = m;
     },

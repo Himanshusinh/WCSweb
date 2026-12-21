@@ -3,8 +3,14 @@ import type { Frame } from './types';
 import { snoise, helpers } from '@/lib/glsl';
 
 // Gen AI film: a reel of frames flows along a ribbon; each frame "denoises"
-// from static into a generated shot, like a diffusion model rendering.
+// from static into a generated shot, like a diffusion model rendering. The shots
+// are real generated stills, packed 4 x 2 into one atlas (public/stage/genai-frames.webp).
 export function createGenai() {
+  const uReady = { value: 0 };
+  const atlas = new THREE.TextureLoader().load('/stage/genai-frames.webp', () => { uReady.value = 1; });
+  atlas.colorSpace = THREE.SRGBColorSpace;
+  atlas.anisotropy = 8;
+  const uAtlas = { value: atlas };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   camera.position.set(0, 0, 8);
@@ -25,6 +31,7 @@ export function createGenai() {
   const frameVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
   const frameFrag = /* glsl */ `
     uniform float uTime; uniform float uSeed; uniform float uFade; uniform float uStyle;
+    uniform sampler2D uAtlas; uniform float uReady; uniform float uBase;
     varying vec2 vUv;
     ${snoise}
     ${helpers}
@@ -77,7 +84,11 @@ export function createGenai() {
         float dn = smoothstep(0.04, 0.62, lt);
         float px = mix(10.0, 260.0, dn * dn);
         vec2 q = (floor(inner * vec2(px * 1.6, px)) + 0.5) / vec2(px * 1.6, px);
-        vec3 img = shot(q, uSeed);
+        // each new generation on this frame shows another still from the atlas
+        float gen = floor(uTime * 0.11 + uSeed);
+        float tile = mod(uBase + gen * 3.0, 8.0);
+        vec2 tuv = vec2((mod(tile, 4.0) + q.x) / 4.0, 1.0 - (floor(tile / 4.0) + 1.0 - q.y) / 2.0);
+        vec3 img = mix(shot(q, uSeed), texture2D(uAtlas, tuv).rgb, uReady);
         float n = hash21(floor(inner * vec2(160.0, 100.0)) + floor(uTime * 20.0));
         img = mix(vec3(n) * vec3(0.8, 0.85, 1.0), img, dn);
         float scanY = 1.0 - dn;
@@ -99,7 +110,7 @@ export function createGenai() {
   const frames: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>[] = [];
   for (let i = 0; i < FRAMES; i++) {
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime, uStyle, uSeed: { value: Math.random() }, uFade: { value: 1 } },
+      uniforms: { uTime, uStyle, uAtlas, uReady, uSeed: { value: Math.random() }, uBase: { value: i % 8 }, uFade: { value: 1 } },
       vertexShader: frameVert,
       fragmentShader: frameFrag,
       transparent: true,
@@ -114,7 +125,7 @@ export function createGenai() {
   // glowing ribbon tracing the path
   const tube = new THREE.Mesh(
     new THREE.TubeGeometry(curve, 300, 0.012, 8, false),
-    new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending })
+    new THREE.MeshBasicMaterial({ color: 0xe6e8ee, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
   );
   scene.add(tube);
 

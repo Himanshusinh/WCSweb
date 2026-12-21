@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PAGES } from '@/lib/site';
@@ -9,17 +10,7 @@ export default function Nav() {
   return (
     <header className="nav" id="nav">
       <Link href="/" className="logo" aria-label="WildChild Studios home">
-        <svg className="logo__mark" viewBox="0 0 40 40" aria-hidden="true">
-          <defs>
-            <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#ff5a1f" />
-              <stop offset="0.5" stopColor="#d92ebf" />
-              <stop offset="1" stopColor="#3be8ff" />
-            </linearGradient>
-          </defs>
-          <path d="M4 8 L12 32 L20 14 L28 32 L36 8" fill="none" stroke="url(#lg)" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
-        </svg>
-        <span className="logo__text">WildChild<em>Studios</em></span>
+        <Image className="logo__img" src="/brand/wcs-logo-nav.webp" width={447} height={96} alt="WildChild Studios" priority />
       </Link>
       <nav className="nav__links" aria-label="Primary">
         {PAGES.map((p) => (
