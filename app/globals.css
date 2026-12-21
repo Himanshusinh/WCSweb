@@ -701,3 +701,29 @@ body.is-quick .loader__mark, body.is-quick .loader__bar { display: none; }
 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- Architecture stage: Unreal Engine renders of Aeron Heights + live demo link ---------- */
+.ue-gallery {
+  position: absolute; inset: 0; z-index: 1; overflow: hidden;
+  border-radius: var(--radius); background: #050506;
+  opacity: 0; visibility: hidden; transition: opacity 0.7s ease, visibility 0s linear 0.7s;
+}
+.ue-gallery.is-on { opacity: 1; visibility: visible; transition: opacity 0.7s ease; }
+.ue-gallery img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  opacity: 0; transform: scale(1.04); transition: opacity 1.2s ease, transform 6s ease-out;
+}
+.ue-gallery img.is-on { opacity: 1; transform: scale(1.12); }
+.ue-gallery::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(5,5,6,0.55) 0%, transparent 22%, transparent 55%, rgba(5,5,6,0.85) 100%); }
+.ue-gallery__bar {
+  position: absolute; left: 22px; right: 22px; bottom: 84px; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.ue-gallery__cap { font-size: 14px; color: var(--text); text-shadow: 0 1px 12px rgba(0,0,0,0.8); max-width: 60%; }
+.ue-gallery__live {
+  display: inline-flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 99px;
+  background: var(--chrome); color: #0b0b0e; font-weight: 600; font-size: 14px;
+  box-shadow: 0 10px 30px -10px rgba(255,255,255,0.45);
+}
+.ue-gallery__live i { width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 10px #ff3b3b; animation: blink 1.2s infinite; }
+@media (max-width: 700px) { .ue-gallery__bar { bottom: 120px; } .ue-gallery__cap { max-width: 100%; } }

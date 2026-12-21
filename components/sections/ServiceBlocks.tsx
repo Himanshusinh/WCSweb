@@ -38,9 +38,9 @@ export default function ServiceBlocks() {
               <span className="hud__tl">01 / PROJECTION_MAP.live</span>
               <span className="hud__tr"><i className="rec"></i> REALTIME</span>
               <span className="hud__bl hint"><span className="hint-icon"></span>Hover: paint the facade with light</span>
-              <span className="hud__br">5 shows · looping</span>
+              <span className="hud__br">6 shows · looping</span>
             </div>
-            <div className="modes" role="group" aria-label="Show"><span className="modes__label">Show</span><button className="is-active" data-mode="auto">Auto</button><button data-mode="film">Film</button><button data-mode="grid">Grid</button><button data-mode="ripple">Ripple</button><button data-mode="fire">Fire</button><button data-mode="mosaic">Mosaic</button></div>
+            <div className="modes" role="group" aria-label="Show"><span className="modes__label">Show</span><button className="is-active" data-mode="auto">Auto</button><button data-mode="film">Film</button><button data-mode="greenery">Greenery</button><button data-mode="grid">Grid</button><button data-mode="ripple">Ripple</button><button data-mode="fire">Fire</button><button data-mode="mosaic">Mosaic</button></div>
           </div>
         </article>
 
@@ -73,10 +73,10 @@ export default function ServiceBlocks() {
           <div className="stage">
             <div className="view" data-scene="vfx"></div>
             <div className="hud">
-              <span className="hud__tl">02 / FX_SIM.particles</span>
-              <span className="hud__tr"><i className="rec"></i> 9,700 PARTICLES</span>
-              <span className="hud__bl hint"><span className="hint-icon"></span>Move: steer the wind</span>
-              <span className="hud__br">GPU · additive</span>
+              <span className="hud__tl">02 / FX_SIM.disintegrate</span>
+              <span className="hud__tr"><i className="rec"></i> 90,000 PARTICLES</span>
+              <span className="hud__bl hint"><span className="hint-icon"></span>Move: push the particles · Click: shatter</span>
+              <span className="hud__br">GPU · our UE5 character</span>
             </div>
             <div className="modes" role="group" aria-label="Element"><span className="modes__label">Element</span><button className="is-active" data-mode="fire">Fire</button><button data-mode="smoke">Smoke</button><button data-mode="water">Water</button><button data-mode="magic">Magic</button></div>
           </div>
@@ -150,9 +150,9 @@ export default function ServiceBlocks() {
             <div className="view" data-scene="model3d"></div>
             <div className="hud">
               <span className="hud__tl">04 / CHARACTER → RENDER</span>
-              <span className="hud__tr"><i className="rec"></i> PBR</span>
-              <span className="hud__bl hint"><span className="hint-icon"></span>Scanner: wireframe ↔ final render</span>
-              <span className="hud__br">15,360 tris</span>
+              <span className="hud__tr"><i className="rec"></i> UE5 · IN-HOUSE</span>
+              <span className="hud__bl hint"><span className="hint-icon"></span>Move: turn Maharana Pratap</span>
+              <span className="hud__br">360° · 48 frames</span>
             </div>
             <div className="modes" role="group" aria-label="Pass"><span className="modes__label">Pass</span><button className="is-active" data-mode="scan">Scan</button><button data-mode="wire">Wireframe</button><button data-mode="clay">Clay</button><button data-mode="final">Final</button></div>
           </div>
@@ -234,6 +234,7 @@ export default function ServiceBlocks() {
               <button data-mode="blueprint">Blueprint</button>
               <button data-mode="explode">Explode</button>
               <button data-mode="night">Night</button>
+              <button data-mode="unreal">Unreal</button>
             </div>
           </div>
         </article>

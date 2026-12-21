@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Frame } from './types';
 import { snoise, helpers } from '@/lib/glsl';
 import { loadGeometries } from '@/lib/models';
+import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
 
 // Projection mapping: a classical facade with five looping "shows" projected onto it,
 // one of them a real film clip mapped to the building's front. The cursor acts as a
@@ -27,6 +28,8 @@ export function createProjection() {
     uSpotOn: { value: 0 },
     uW: { value: new THREE.Vector4(1, 0, 0, 0) },
     uF: { value: 0 },
+    uIvy: { value: 0 },
+    uGrow: { value: 0 },
     uVideo: { value: videoTex },
   };
 
@@ -43,7 +46,7 @@ export function createProjection() {
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform vec2 uSpot; uniform float uSpotOn; uniform vec4 uW;
-      uniform float uF; uniform sampler2D uVideo;
+      uniform float uF; uniform sampler2D uVideo; uniform float uIvy, uGrow;
       varying vec3 vW; varying vec3 vN;
       ${snoise}
       ${helpers}
@@ -88,7 +91,20 @@ export function createProjection() {
         vec3 vid = texture2D(uVideo, fuv).rgb;
         vec3 c4 = vid * 1.45;
 
-        vec3 proj = c0 * uW.x + c1 * uW.y + c2 * uW.z + c3 * uW.w + c4 * uF;
+        // 5: greenery climbing the building: moss and glowing vine stems below the growth front
+        float h = clamp(p.y / 4.9, 0.0, 1.0);
+        float colD = abs(fract((p.x + 2.6) / 1.04 + 0.5) - 0.5) * 1.04;            // distance to the nearest column line
+        float reach = h * 0.78 + colD * 0.22;
+        float grown = smoothstep(reach + 0.02, reach - 0.04, uGrow);
+        float stem1 = smoothstep(0.035, 0.0, abs(snoise(vec3(p.x * 2.2, p.y * 0.9, 3.0)) ));
+        float stem2 = smoothstep(0.025, 0.0, abs(snoise(vec3(p.x * 4.5 + 7.0, p.y * 1.6, 9.0))));
+        float moss = smoothstep(-0.2, 0.8, snoise(vec3(p.xy * 3.5, 1.7))) * 0.35;
+        vec3 c5 = vec3(0.02, 0.06, 0.03)
+                + vec3(0.12, 0.6, 0.22) * moss * grown
+                + vec3(0.35, 1.0, 0.45) * (stem1 + stem2 * 0.6) * grown
+                + vec3(0.8, 1.0, 0.5) * exp(-abs(reach - uGrow) * 40.0) * 0.6;      // bright growth front
+
+        vec3 proj = c0 * uW.x + c1 * uW.y + c2 * uW.z + c3 * uW.w + c4 * uF + c5 * uIvy;
 
         // handheld spotlight from the cursor
         float d = length(p.xy - uSpot);
@@ -106,6 +122,109 @@ export function createProjection() {
   });
 
   const facade = new THREE.Group();
+
+  /* ---------- greenery show: real leaves and flowers placed on the facade surface ---------- */
+  const ivyU = { uGrow: uniforms.uGrow, uIvy: uniforms.uIvy, uTime: uniforms.uTime };
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, 0);
+  leafShape.bezierCurveTo(0.05, 0.03, 0.06, 0.09, 0, 0.14);
+  leafShape.bezierCurveTo(-0.06, 0.09, -0.05, 0.03, 0, 0);
+  const leafGeo = new THREE.ShapeGeometry(leafShape, 6);
+  const flowerShape = new THREE.Shape();
+  for (let i = 0; i <= 60; i++) {
+    const a = (i / 60) * Math.PI * 2;
+    const rr = 0.045 * (0.55 + 0.45 * Math.abs(Math.cos(a * 2.5)));
+    if (i === 0) flowerShape.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else flowerShape.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  const flowerGeo = new THREE.ShapeGeometry(flowerShape, 1);
+  const plantVert = /* glsl */ `
+    attribute float aT; attribute float aR;
+    uniform float uGrow, uIvy, uTime;
+    varying float vR; varying float vFront; varying float vT;
+    void main(){
+      float s = smoothstep(aT, aT + 0.07, uGrow) * smoothstep(0.0, 0.25, uIvy);
+      vec3 p = position * s;
+      // sway in the breeze
+      float sw = sin(uTime * 1.8 + aR * 40.0) * 0.18 * s;
+      p.xz = mat2(cos(sw), -sin(sw), sin(sw), cos(sw)) * p.xz;
+      vR = aR;
+      vT = aT;
+      vFront = exp(-abs(aT - uGrow) * 25.0);
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+    }
+  `;
+  const leafMat = new THREE.ShaderMaterial({
+    uniforms: ivyU,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    vertexShader: plantVert,
+    fragmentShader: /* glsl */ `
+      varying float vR; varying float vFront; varying float vT;
+      void main(){
+        vec3 a = vec3(0.05, 0.42, 0.16), b = vec3(0.35, 0.95, 0.3), c = vec3(0.1, 0.75, 0.45);
+        vec3 col = mix(mix(a, b, fract(vR * 7.3)), c, fract(vR * 3.1) * 0.5);
+        col *= 0.7 + 0.6 * vT;                      // younger leaves higher up are brighter
+        col += vec3(0.8, 1.0, 0.45) * vFront * 0.9; // flash as each leaf unfurls
+        gl_FragColor = vec4(col * 1.25, 1.0);
+      }
+    `,
+  });
+  const flowerMat = new THREE.ShaderMaterial({
+    uniforms: ivyU,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    vertexShader: plantVert,
+    fragmentShader: /* glsl */ `
+      varying float vR; varying float vFront; varying float vT;
+      void main(){
+        vec3 col = vR < 0.33 ? vec3(1.0, 0.35, 0.7) : vR < 0.66 ? vec3(1.0, 0.9, 0.95) : vec3(1.0, 0.75, 0.25);
+        gl_FragColor = vec4(col * (1.3 + vFront), 1.0);
+      }
+    `,
+  });
+  function scatter(geo: THREE.BufferGeometry, plant: THREE.BufferGeometry, material: THREE.ShaderMaterial, count: number, delay: number, size: number) {
+    const sampler = new MeshSurfaceSampler(new THREE.Mesh(geo)).build();
+    const mesh = new THREE.InstancedMesh(plant, material, count);
+    const aT = new Float32Array(count);
+    const aR = new Float32Array(count);
+    const p = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const spin = new THREE.Quaternion();
+    const m4 = new THREE.Matrix4();
+    const Z = new THREE.Vector3(0, 0, 1);
+    let i = 0;
+    let guard = 0;
+    while (i < count && guard++ < count * 20) {
+      sampler.sample(p, n);
+      if (n.z < -0.3 || p.y < 0.05 || p.z < -0.8) continue; // front and sides only
+      const h = Math.min(1, p.y / 4.9);
+      const colD = Math.abs(((((p.x + 2.6) / 1.04 + 0.5) % 1) + 1) % 1 - 0.5) * 1.04;
+      aT[i] = Math.min(1.25, h * 0.78 + colD * 0.22 + Math.random() * 0.06 + delay);
+      aR[i] = Math.random();
+      q.setFromUnitVectors(Z, n);
+      spin.setFromAxisAngle(Z, Math.random() * Math.PI * 2);
+      q.multiply(spin);
+      const sc = size * (0.6 + Math.random() * 0.8);
+      m4.compose(p.clone().addScaledVector(n, 0.012), q, new THREE.Vector3(sc, sc, sc));
+      mesh.setMatrixAt(i, m4);
+      i++;
+    }
+    mesh.count = i;
+    mesh.geometry = plant.clone();
+    mesh.geometry.setAttribute('aT', new THREE.InstancedBufferAttribute(aT, 1));
+    mesh.geometry.setAttribute('aR', new THREE.InstancedBufferAttribute(aR, 1));
+    mesh.frustumCulled = false;
+    facade.add(mesh);
+    return mesh;
+  }
+  function buildGreenery(geo: THREE.BufferGeometry) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    scatter(g, leafGeo, leafMat, 11000, 0, 0.85);
+    scatter(g, flowerGeo, flowerMat, 1100, 0.1, 1.0);
+    if (g !== geo) g.dispose();
+  }
   // simple stand-in temple, swapped for the detailed Blender model (blender/facade.py) once it loads
   const blocks: THREE.Mesh[] = [];
   const add = (geo: THREE.BufferGeometry, x: number, y: number, z: number) => {
@@ -162,6 +281,7 @@ export function createProjection() {
       b.geometry.dispose();
     });
     facade.add(new THREE.Mesh(geo, mat));
+    buildGreenery(geo);
   }).catch(() => { /* keep the stand-in temple */ });
 
   // projector beams: a faint cone from behind the camera
@@ -178,8 +298,9 @@ export function createProjection() {
   const look = new THREE.Vector3(0, 1.9, 0);
   let spotOn = 0;
   let forced = -1; // -1 = auto-cycle through the five shows
-  const SHOWS = { auto: -1, grid: 0, ripple: 1, fire: 2, mosaic: 3, film: 4 };
-  const N_SHOWS = 5;
+  const SHOWS = { auto: -1, grid: 0, ripple: 1, fire: 2, mosaic: 3, film: 4, greenery: 5 };
+  const N_SHOWS = 6;
+  let ivyTarget = 0;
   const target = new THREE.Vector4();
   let filmTarget = 0;
   const phaseW = (cyc: number, k: number) => {
@@ -203,18 +324,24 @@ export function createProjection() {
     resize(w: number, h: number) {
       camera.userData.dist = w / h < 1 ? 15 : 10.5;
     },
-    update({ t, pointer, raw, hover }: Frame) {
+    update({ t, dt, pointer, raw, hover }: Frame) {
       uniforms.uTime.value = t;
       if (forced < 0) {
         const cyc = (t * 0.11) % N_SHOWS;
         target.set(phaseW(cyc, 0), phaseW(cyc, 1), phaseW(cyc, 2), phaseW(cyc, 3));
         filmTarget = phaseW(cyc, 4);
+        ivyTarget = phaseW(cyc, 5);
       } else {
         target.set(forced === 0 ? 1 : 0, forced === 1 ? 1 : 0, forced === 2 ? 1 : 0, forced === 3 ? 1 : 0);
         filmTarget = forced === 4 ? 1 : 0;
+        ivyTarget = forced === 5 ? 1 : 0;
       }
       uniforms.uW.value.lerp(target, 0.06);
       uniforms.uF.value += (filmTarget - uniforms.uF.value) * 0.06;
+      uniforms.uIvy.value += (ivyTarget - uniforms.uIvy.value) * 0.06;
+      // greenery grows up the building while its show is on, then recedes
+      const g = uniforms.uGrow.value + (ivyTarget > 0.5 ? dt * 0.16 : -dt * 0.6);
+      uniforms.uGrow.value = Math.min(1.35, Math.max(0, g));
       // only decode the clip while it is (about to be) on the building
       if (uniforms.uF.value > 0.01 || filmTarget > 0) {
         if (video.paused) video.play().catch(() => {});

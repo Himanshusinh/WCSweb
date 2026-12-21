@@ -138,6 +138,40 @@ export function createArch({ envMap }: SceneCtx, el: HTMLElement) {
   sun.position.set(6, 10, 4);
   scene.add(hemi, sun);
 
+  /* ---------- Unreal mode: real renders of our Aeron Heights project + the live demo ---------- */
+  const UE_SHOTS = [
+    { src: '/stage/aeron-overview.webp', cap: 'Aeron Heights · B+G+14 tower, live in Unreal Engine 5.9' },
+    { src: '/stage/aeron-pool.webp', cap: 'Walk the amenities: pool deck at dusk' },
+    { src: '/stage/aeron-units.webp', cap: 'Live unit availability, floor plans and prices' },
+    { src: '/stage/aeron-tower.webp', cap: 'Time of day and weather, changed by the buyer' },
+  ];
+  const stageEl = el.closest<HTMLElement>('.stage');
+  const ue = document.createElement('div');
+  ue.className = 'ue-gallery';
+  ue.innerHTML = `
+    ${UE_SHOTS.map((s, i) => `<img src="${s.src}" alt="${s.cap}" loading="lazy" class="${i === 0 ? 'is-on' : ''}" />`).join('')}
+    <div class="ue-gallery__bar">
+      <span class="ue-gallery__cap">${UE_SHOTS[0].cap}</span>
+      <a class="ue-gallery__live" href="https://demo.wildchildstudios.com" target="_blank" rel="noopener" data-cursor="hover"><i></i>Explore it live <span aria-hidden="true">↗</span></a>
+    </div>`;
+  stageEl?.appendChild(ue);
+  const ueImgs = Array.from(ue.querySelectorAll('img'));
+  const ueCap = ue.querySelector('.ue-gallery__cap') as HTMLElement;
+  let ueIdx = 0;
+  let ueTimer = 0;
+  const showUe = (on: boolean) => {
+    ue.classList.toggle('is-on', on);
+    window.clearInterval(ueTimer);
+    if (on) {
+      ueTimer = window.setInterval(() => {
+        ueImgs[ueIdx].classList.remove('is-on');
+        ueIdx = (ueIdx + 1) % ueImgs.length;
+        ueImgs[ueIdx].classList.add('is-on');
+        ueCap.textContent = UE_SHOTS[ueIdx].cap;
+      }, 3800);
+    }
+  };
+
   // state + interaction
   const state = { bp: 0, ex: 0, night: 0 };
   const target = { bp: 0, ex: 0, night: 0 };
@@ -145,6 +179,7 @@ export function createArch({ envMap }: SceneCtx, el: HTMLElement) {
     target.bp = mode === 'blueprint' ? 1 : 0;
     target.ex = mode === 'explode' ? 1 : 0;
     target.night = mode === 'night' ? 1 : 0;
+    showUe(mode === 'unreal');
   };
 
   let rotY = 0.6;
@@ -175,6 +210,8 @@ export function createArch({ envMap }: SceneCtx, el: HTMLElement) {
     setMode,
     dispose() {
       disposed = true;
+      window.clearInterval(ueTimer);
+      ue.remove();
     },
     resize(w: number, h: number) {
       narrow = w / h < 1;
