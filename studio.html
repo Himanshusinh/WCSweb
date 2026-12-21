@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studio · WildChild Studios</title>
+  <meta name="description" content="An immersive media studio from Ahmedabad, India, with an office in Illinois, USA: who we are, why clients choose us and our equipment rental." />
+  <meta name="theme-color" content="#07070a" />
+  <script>history.scrollRestoration = "manual";</script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;500;700;900&family=Manrope:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body data-page="studio">
+  <!-- loader -->
+  <div class="loader" id="loader">
+    <div class="loader__mark">
+      <span class="loader__word">WILDCHILD</span>
+      <span class="loader__count" id="loaderCount">000</span>
+    </div>
+    <div class="loader__bar"><span id="loaderBar"></span></div>
+  </div>
+
+  <!-- single shared WebGL canvas: every 3D view on the page is drawn into this -->
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <div class="cursor" id="cursor"></div>
+  <div class="wipe" id="wipe" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a href="index.html" class="logo" aria-label="WildChild Studios home">
+      <svg class="logo__mark" viewBox="0 0 40 40" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ff5a1f" />
+            <stop offset="0.5" stop-color="#d92ebf" />
+            <stop offset="1" stop-color="#3be8ff" />
+          </linearGradient>
+        </defs>
+        <path d="M4 8 L12 32 L20 14 L28 32 L36 8" fill="none" stroke="url(#lg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+      </svg>
+      <span class="logo__text">WildChild<em>Studios</em></span>
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a href="services.html">Services</a>
+      <a href="work.html">Work</a>
+      <a href="studio.html" aria-current="page">Studio</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+    <button class="sound" id="soundToggle" aria-pressed="false" data-cursor="hover"><span class="sound__bars"><i></i><i></i><i></i><i></i></span><span class="sound__label">Sound off</span></button>
+    <a href="#contact" class="btn btn--pill magnetic" data-cursor="hover">Start a project <span aria-hidden="true">↗</span></a>
+    <button class="nav__burger" id="burger" aria-label="Open menu"><span></span><span></span></button>
+  </header>
+
+  <main id="top">
+    <!-- STUDIO -->
+    <section class="studio page-first" id="studio">
+      <div class="studio__grid">
+        <div>
+          <p class="crumb"><a href="index.html">Home</a><span aria-hidden="true">/</span>Studio</p>
+          <p class="eyebrow">The studio</p>
+          <h2 class="section-title" data-split>Ahmedabad-born.<br />Built for <em>spectacle.</em></h2>
+        </div>
+        <div class="studio__copy">
+          <p>WildChild Studios combines technical know-how, concept work and stubborn persistence. We have mapped 30-foot structures for national events, turned stalls into walk-in stories and given museums characters that tell their own history.</p>
+          <p>We run the whole pipeline in-house, from concept and 3D to simulation, AI, code and hardware. Our own projectors, VR rigs and render workstations are available to hire, so your show arrives on time and runs precisely.</p>
+        </div>
+      </div>
+      <div class="why">
+        <div class="why__item"><span>01</span><h4>End to end, in-house</h4><p>Concept, 3D, simulation, AI, code and on-site operation under one roof. One team and one point of contact.</p></div>
+        <div class="why__item"><span>02</span><h4>Our own hardware</h4><p>Projectors up to 14K lumens, VR headsets and render nodes from our own fleet, tested before they ship.</p></div>
+        <div class="why__item"><span>03</span><h4>Built to the site</h4><p>Every surface is surveyed and scanned, so content fits the real building, stall or room, not a template.</p></div>
+        <div class="why__item"><span>04</span><h4>Real-time &amp; AI ready</h4><p>Game-engine and generative AI pipelines give you faster previews, quicker changes and more versions.</p></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat__num" data-count="14">0</span><span class="stat__unit">K</span><p>lumen projectors in our own rental fleet</p></div>
+        <div class="stat"><span class="stat__num" data-count="30">0</span><span class="stat__unit">ft</span><p>structures mapped for national-scale events</p></div>
+        <div class="stat"><span class="stat__num" data-count="9">0</span><span class="stat__unit">+</span><p>immersive technologies, from LIDAR to holograms</p></div>
+        <div class="stat"><span class="stat__num" data-count="2">0</span><span class="stat__unit"></span><p>offices: Ahmedabad, India &amp; Illinois, USA</p></div>
+      </div>
+      <div class="rental">
+        <p class="eyebrow">Hardware rental</p>
+        <ul>
+          <li><b>Projectors</b> up to 14K lumens</li>
+          <li><b>VR headsets</b> room-scale &amp; standalone</li>
+          <li><b>Workstations</b> multi-GPU render nodes</li>
+          <li><b>Touch kiosks</b> &amp; holographic displays</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- CLIENTS -->
+    <section class="clients" aria-label="Clients">
+      <p class="eyebrow">Trusted on stage by</p>
+      <div class="marquee marquee--clients">
+        <div class="marquee__track">
+          <span>Vibrant Gujarat</span><span>Ahmedabad Metro</span><span>Dholera SIR</span><span>Chalo India</span><span>Commissioner of Geology &amp; Mining</span><span>Hindu Spiritual &amp; Service Fair</span><span>ADK Engineering</span><span>Acticon Life Sciences</span><span>Vama Communications</span><span>Flocare</span><span>Dev Dye Chem</span>
+          <span>Vibrant Gujarat</span><span>Ahmedabad Metro</span><span>Dholera SIR</span><span>Chalo India</span><span>Commissioner of Geology &amp; Mining</span><span>Hindu Spiritual &amp; Service Fair</span><span>ADK Engineering</span><span>Acticon Life Sciences</span><span>Vama Communications</span><span>Flocare</span><span>Dev Dye Chem</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEXT -->
+    <section class="cta-band">
+      <div class="cta-band__inner">
+        <h2 class="cta-band__title" data-split>See what we<br /><em>can build.</em></h2>
+        <div>
+          <p>Every discipline is shown live in 3D on our services page.</p>
+          <a href="services.html" class="btn btn--solid magnetic" data-cursor="hover">Explore services <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer__big" aria-hidden="true">WILDCHILD</div>
+    <div class="footer__cols">
+      <div><p class="footer__label">Pages</p><a href="index.html">Home</a><a href="services.html">Services</a><a href="work.html">Work</a><a href="studio.html">Studio</a><a href="contact.html">Contact</a></div>
+      <div><p class="footer__label">Services</p><a href="services.html#projection-mapping">Projection Mapping</a><a href="services.html#vfx">VFX</a><a href="services.html#vr">Virtual Reality</a><a href="services.html#3d">3D Animation</a><a href="services.html#gen-ai-film">Gen AI Film</a><a href="services.html#architecture">Architecture Viz</a><a href="services.html#immersive-room">Immersive Room</a></div>
+      <div><p class="footer__label">Get in touch</p><a href="tel:+919227428262">+91 92274 28262</a><a href="mailto:info@wildchildstudios.com">info@wildchildstudios.com</a><span>Ahmedabad, India · Illinois, USA</span></div>
+    </div>
+    <div class="footer__row">
+      <span>We merge Technology, Creativity, Content.</span>
+      <span>© <span id="year"></span> WildChild Studios</span>
+      <a href="#top" data-cursor="hover">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
